@@ -885,7 +885,7 @@ fun WavyMeter(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "wavyAmpScale",
     )
-    val phase = if (animate) {
+    val phaseState = if (animate) {
         val transition = rememberInfiniteTransition(label = "wavyPhase")
         transition.animateFloat(
             initialValue = 0f,
@@ -895,9 +895,9 @@ fun WavyMeter(
                 repeatMode = RepeatMode.Restart,
             ),
             label = "wavyPhaseValue",
-        ).value
+        )
     } else {
-        0f
+        null
     }
 
     val wavePath = remember { Path() }
@@ -916,6 +916,7 @@ fun WavyMeter(
         val activeWidth = size.width * animatedProgress
 
         if (activeWidth > stroke) {
+            val phase = phaseState?.value ?: 0f
             wavePath.reset()
             var x = 0f
             var first = true
