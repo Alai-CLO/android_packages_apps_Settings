@@ -277,18 +277,14 @@ fun deleteApn(uri: Uri, context: Context) {
     contentResolver.delete(uri, null, null)
 }
 
-// QTI_BEGIN: 2025-10-15: Telephony: Google Auto DDS FR changes
 fun validateMMSC(validEnabled: Boolean, mmsc: String, context: Context, apnData: ApnData): String? {
     val apnTypes = ApnTypes.splitToList(apnData.apnType)
-    var isMmsApnTypeSelected: Boolean =
-            ApnSetting.TYPE_ALL_STRING in apnTypes || ApnSetting.TYPE_MMS_STRING in apnTypes
-    Log.d(TAG, "validateMMSC: isMmsApnTypeSelected = $isMmsApnTypeSelected")
+    val isMmsApnTypeSelected =
+        ApnSetting.TYPE_ALL_STRING in apnTypes || ApnSetting.TYPE_MMS_STRING in apnTypes
     if (!isMmsApnTypeSelected) {
-        Log.d(TAG, "validateMMSC : mms apn not selected")
         return null
     }
-    return if (validEnabled && (mmsc == "" || !mmsc.matches(Regex("^https?:\\/\\/.+"))))
-// QTI_END: 2025-10-15: Telephony: Google Auto DDS FR changes
+    return if (validEnabled && mmsc.isNotEmpty() && !mmsc.matches(Regex("^https?:\\/\\/.+")))
         context.resources.getString(R.string.error_mmsc_valid)
     else null
 }
