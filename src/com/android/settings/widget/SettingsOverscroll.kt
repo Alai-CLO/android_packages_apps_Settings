@@ -83,7 +83,7 @@ internal class SettingsOverscrollEffect(
     private var height = 0f
     private val extent get() = if (vertical) height else width
     private val offset get() = animation.value
-    private val hasOverscroll get() = offset != 0f || animation.isRunning
+    private val hasOverscroll get() = abs(offset) > ScrollEpsilon || animation.isRunning
 
     override val isInProgress get() = hasOverscroll && !returning
 
@@ -135,7 +135,11 @@ internal class SettingsOverscrollEffect(
     private fun resumeReturn() {
         if (!returnHeld) return
         returnHeld = false
-        if (!returning) return
+        if (abs(offset) <= ScrollEpsilon) {
+            animation = AnimationState(0f)
+            returning = false
+            return
+        }
         node.node.coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val job = coroutineContext.job
             flingJob = job
@@ -149,18 +153,22 @@ internal class SettingsOverscrollEffect(
 
     private suspend fun animateReturn(velocity: Float, lastFrameTime: Long) {
         returning = true
-        val bounce = animation.copy(lastFrameTimeNanos = lastFrameTime, velocity = velocity)
-        animation = bounce
-        bounce.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                stiffness = physics.stiffness,
-                dampingRatio = physics.dampingRatio,
-                visibilityThreshold = ScrollEpsilon,
-            ),
-            sequentialAnimation = lastFrameTime != AnimationConstants.UnspecifiedTime,
-        )
-        returning = false
+        try {
+            val bounce = animation.copy(lastFrameTimeNanos = lastFrameTime, velocity = velocity)
+            animation = bounce
+            bounce.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    stiffness = physics.stiffness,
+                    dampingRatio = physics.dampingRatio,
+                    visibilityThreshold = ScrollEpsilon,
+                ),
+                sequentialAnimation = lastFrameTime != AnimationConstants.UnspecifiedTime,
+            )
+            animation = AnimationState(0f)
+        } finally {
+            if (!returnHeld) returning = false
+        }
     }
 
     private fun vector(value: Float) = if (vertical) Offset(0f, value) else Offset(value, 0f)
@@ -192,7 +200,10 @@ internal class SettingsOverscrollEffect(
         val relaxed = if (currentOffset * delta.axis() < 0f) {
             sign(delta.axis()) * minOf(abs(delta.axis()), abs(currentOffset))
         } else 0f
-        if (relaxed != 0f) animation = AnimationState(currentOffset + relaxed)
+        if (relaxed != 0f) {
+            val next = currentOffset + relaxed
+            animation = AnimationState(if (abs(next) <= ScrollEpsilon) 0f else next)
+        }
         val remaining = delta - vector(relaxed)
         val consumed = performScroll(remaining)
         if (offset != 0f && abs(consumed.axis()) > ScrollEpsilon) {
@@ -249,6 +260,12 @@ internal class SettingsOverscrollEffect(
                 return@coroutineScope
             }
             val edgeVelocity = held + remaining.axis()
+            if (abs(edgeVelocity) <= 1f && abs(offset) <= ScrollEpsilon) {
+                animation = AnimationState(0f)
+                returning = false
+                returnHeld = false
+                return@coroutineScope
+            }
             if (extent > 0f &&
                 (abs(edgeVelocity) > 1f ||
                     (abs(offset) > ScrollEpsilon && offset * velocity.axis() >= 0f))

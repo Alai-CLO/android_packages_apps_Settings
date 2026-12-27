@@ -123,6 +123,8 @@ public final class SettingsViewOverscroll {
     }
 
     static final class SpringOffset implements View.OnAttachStateChangeListener {
+        private static final float REST_EPSILON_PX = 0.5f;
+
         final View view;
         final boolean vertical;
         final SpringAnimation animation;
@@ -136,6 +138,13 @@ public final class SettingsViewOverscroll {
             animation = new SpringAnimation(view,
                     vertical ? DynamicAnimation.TRANSLATION_Y : DynamicAnimation.TRANSLATION_X);
             animation.setSpring(new SpringForce(0f));
+            animation.setMinimumVisibleChange(REST_EPSILON_PX);
+            animation.addEndListener((anim, canceled, value, velocity) -> {
+                if (!canceled) {
+                    setValue(0f);
+                    activeSign = 0f;
+                }
+            });
             configure();
             view.addOnAttachStateChangeListener(this);
         }
@@ -168,7 +177,12 @@ public final class SettingsViewOverscroll {
         }
 
         void release(float velocity) {
-            animation.setStartVelocity(physics.springVelocity(velocity, extent(), value()));
+            float startVelocity = physics.springVelocity(velocity, extent(), value());
+            if (Math.abs(startVelocity) <= 1f && Math.abs(value()) <= REST_EPSILON_PX) {
+                reset();
+                return;
+            }
+            animation.setStartVelocity(startVelocity);
             animation.animateToFinalPosition(0f);
         }
 
@@ -186,6 +200,7 @@ public final class SettingsViewOverscroll {
     }
 
     static final class SpringEdgeEffect extends EdgeEffect {
+        private static final float MAX_DISTANCE = 4f;
         private final SpringOffset mOffset;
         private final float mSign;
 
@@ -208,32 +223,48 @@ public final class SettingsViewOverscroll {
             if (!mOffset.enabled() || mOffset.extent() <= 0f) return 0f;
             if (deltaDistance == 0f && mOffset.activeSign == mSign) {
                 mOffset.animation.cancel();
+                if (mSign * mOffset.value() <= SpringOffset.REST_EPSILON_PX) {
+                    mOffset.reset();
+                }
                 return 0f;
             }
             float oldDistance = getDistance();
-            if (oldDistance == 0f && deltaDistance <= 0f) return 0f;
+            if (oldDistance == 0f && deltaDistance <= 0f) {
+                if (mOffset.activeSign == mSign && !mOffset.animation.isRunning()
+                        && mSign * mOffset.value() <= SpringOffset.REST_EPSILON_PX) {
+                    mOffset.reset();
+                }
+                return 0f;
+            }
             mOffset.animation.cancel();
             mOffset.activeSign = mSign;
-            float newDistance = Math.max(0f, Math.min(4f, oldDistance + deltaDistance));
+            float newDistance = Math.max(0f, Math.min(MAX_DISTANCE, oldDistance + deltaDistance));
+            if (newDistance == 0f) {
+                mOffset.reset();
+                return -oldDistance;
+            }
             mOffset.setValue(mSign * mOffset.physics.offset(
                     newDistance * mOffset.extent(), mOffset.extent()));
-            return deltaDistance > 0f ? deltaDistance : newDistance - oldDistance;
+            return newDistance - oldDistance;
         }
 
         @Override
         public float getDistance() {
             if (mOffset.activeSign != mSign || mOffset.extent() <= 0f) return 0f;
-            return Math.max(0f, mSign * mOffset.physics.distance(
-                    mOffset.value(), mOffset.extent()) / mOffset.extent());
+            float distance = mSign * mOffset.physics.distance(
+                    mOffset.value(), mOffset.extent()) / mOffset.extent();
+            return Math.max(0f, Math.min(MAX_DISTANCE, distance));
         }
 
         @Override
         public void onRelease() {
             if (mOffset.enabled() && mOffset.activeSign == mSign
-                    && !mOffset.animation.isRunning() && mOffset.value() != 0f) {
-                if (mSign * mOffset.value() > 0.5f) {
-                    ScrollEdgeHaptics.perform(mOffset.view.getContext(), 0f);
+                    && !mOffset.animation.isRunning()) {
+                if (mSign * mOffset.value() <= SpringOffset.REST_EPSILON_PX) {
+                    mOffset.reset();
+                    return;
                 }
+                ScrollEdgeHaptics.perform(mOffset.view.getContext(), 0f);
                 mOffset.release(0f);
             }
         }
@@ -241,6 +272,10 @@ public final class SettingsViewOverscroll {
         @Override
         public void onAbsorb(int velocity) {
             if (!mOffset.enabled()) return;
+            if (velocity <= 0 && Math.abs(mOffset.value()) <= SpringOffset.REST_EPSILON_PX) {
+                mOffset.reset();
+                return;
+            }
             boolean rebounding = mOffset.activeSign == mSign && mOffset.animation.isRunning();
             mOffset.animation.cancel();
             mOffset.activeSign = mSign;
@@ -253,7 +288,8 @@ public final class SettingsViewOverscroll {
         @Override
         public boolean isFinished() {
             return mOffset.activeSign != mSign
-                    || (!mOffset.animation.isRunning() && mOffset.value() == 0f);
+                    || (!mOffset.animation.isRunning()
+                            && Math.abs(mOffset.value()) <= SpringOffset.REST_EPSILON_PX);
         }
 
         @Override
