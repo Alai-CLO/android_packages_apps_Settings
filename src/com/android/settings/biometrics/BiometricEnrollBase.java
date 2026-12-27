@@ -231,12 +231,19 @@ public abstract class BiometricEnrollBase extends InstrumentedActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                onBackPressedCanceled();
                 updateOnboardingScreenInfoActions(
                         BiometricsOnboardingProto.OnboardingAction.ACTION_CANCEL_VALUE);
                 setResult(RESULT_CANCELED, newResultIntent());
                 finish();
             }
         });
+    }
+
+    /**
+     * Hook invoked before finishing when back is pressed via {@link OnBackPressedDispatcher}.
+     */
+    protected void onBackPressedCanceled() {
     }
 
     @Override

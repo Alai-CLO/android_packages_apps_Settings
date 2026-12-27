@@ -68,10 +68,16 @@ public abstract class BiometricsEnrollEnrolling extends BiometricEnrollBase
                 mSidecar.cancelEnrollment();
                 getSupportFragmentManager()
                         .beginTransaction().remove(mSidecar).commitAllowingStateLoss();
+                mSidecar = null;
             }
         }
 
         super.onStop();
+    }
+
+    @Override
+    protected void onBackPressedCanceled() {
+        cancelEnrollment();
     }
 
     @Override

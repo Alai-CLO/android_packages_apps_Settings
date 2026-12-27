@@ -388,6 +388,9 @@ public class FingerprintEnrollEnrolling extends BiometricsEnrollEnrolling {
         if (!mCanAssumeUdfps) {
             return;
         }
+        if (!mIsCanceled && (mSidecar == null || !mSidecar.isEnrolling())) {
+            startEnrollment();
+        }
         View decorView = getWindow().getDecorView();
         // Hide the navigation bar and make the layout stable.
         // so that the content doesn't resize as the navigation bar hides and shows.
