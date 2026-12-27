@@ -37,6 +37,7 @@ import android.net.wifi.WifiManager
 import com.android.internal.util.UserIcons
 import com.android.settings.R
 import com.android.settings.SettingsActivity
+import com.android.settings.core.SubSettingLauncher
 import com.android.settings.communal.CommunalPreferenceController
 import com.android.settings.overlay.FeatureFactory
 import com.android.settings.safetycenter.SafetyCenterManagerWrapper
@@ -133,6 +134,9 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity) 
             onPreferenceClick = java.util.function.Consumer { key ->
                 handlePreferenceClick(key, fragment)
             },
+            onAlaiPlusClick = java.util.function.Consumer { entry ->
+                handleAlaiPlusClick(entry)
+            },
             onWifiToggle = java.util.function.Consumer { enabled ->
                 wifiManager?.isWifiEnabled = enabled
             },
@@ -181,6 +185,25 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity) 
         activity.startActivity(Intent()
             .setClassName(pkg, cls)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    }
+
+    private fun handleAlaiPlusClick(entry: AlaiPlusEntry) {
+        val pkg = entry.targetPackage
+        val cls = entry.targetClass
+        if (pkg != null && cls != null) {
+            launchExternalSettings(pkg, cls)
+            return
+        }
+        val dest = entry.fragment ?: return
+        try {
+            SubSettingLauncher(activity)
+                .setDestination(dest)
+                .setTitleText(entry.title)
+                .setSourceMetricsCategory(SettingsEnums.SETTINGS_HOMEPAGE)
+                .launch()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open AlaiPlus destination: $dest", e)
+        }
     }
 
     private fun handlePreferenceClick(key: String, fragment: TopLevelSettings) {

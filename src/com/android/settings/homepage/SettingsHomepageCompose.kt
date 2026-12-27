@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -50,17 +52,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -70,7 +78,9 @@ import com.android.settings.R
 import com.android.settings.accounts.AvatarViewMixin
 import com.android.settings.widget.setSettingsContent
 import java.util.function.Consumer
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class HomepageEditController {
@@ -191,6 +201,7 @@ fun SettingsHomepageScreen(
     onSearchClick: () -> Unit,
     onAvatarClick: () -> Unit,
     onPreferenceClick: (String) -> Unit,
+    onAlaiPlusClick: (AlaiPlusEntry) -> Unit = {},
     userName: String? = null,
     avatarBitmap: Bitmap? = null,
     isCommunalAvailable: Boolean = false,
@@ -298,6 +309,8 @@ fun SettingsHomepageScreen(
     }
 
     val gridState = rememberLazyGridState()
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val pagerScope = rememberCoroutineScope()
     val glassBackdrop = rememberHomepageGlassBackdrop()
     val glassEnabled = layout.bottomBarGlass &&
         (editing || layout.searchBar == SearchBarPosition.BOTTOM)
@@ -308,6 +321,9 @@ fun SettingsHomepageScreen(
     val cells = buildCells(layout, catalog, editing)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val tabStripTopOffset = if (editing) 0.dp else 52.dp
+    val bottomChromeClearance = SEARCH_BAR_HEIGHT + SEARCH_BAR_BOTTOM_PADDING * 2 +
+        navBarPadding + 8.dp
 
     AxionTheme {
         Surface(
@@ -315,121 +331,159 @@ fun SettingsHomepageScreen(
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    state = gridState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (glassEnabled) {
-                                Modifier
-                                    .homepageGlassSource(glassBackdrop)
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .then(
-                            if (editing) {
-                                Modifier.homepageDragContainer(reorderState) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = statusBarPadding,
-                        bottom = SEARCH_BAR_HEIGHT + SEARCH_BAR_BOTTOM_PADDING * 2 +
-                            navBarPadding + 8.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
-                    verticalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
-                ) {
-                    cells.forEach { cell ->
-                        item(key = cell.key, span = { GridItemSpan(cell.span) }) {
-                            val dragged = reorderState.draggingKey == cell.key
-                            val cellModifier = when {
-                                dragged -> Modifier.draggingItem(reorderState, cell.key)
-                                editing -> Modifier.animateItem()
-                                else -> Modifier
-                            }
-                            when (cell) {
-                                is HomepageCell.Chrome -> ChromeContent(
-                                    kind = cell.kind,
-                                    layout = layout,
-                                    catalog = catalog,
-                                    defaultTitle = defaultTitle,
-                                    userName = userName,
-                                    avatarBitmap = avatarBitmap,
-                                    searchHint = searchHint,
-                                    editing = editing,
-                                    onAvatarClick = onAvatarClick,
-                                    onSearchClick = onSearchClick,
-                                    onLayout = { layout = it },
-                                    onPickIconColor = { colorTarget = ColorTarget.Page },
-                                    onPickIconShape = { shapeTarget = ShapeTarget.Page },
-                                    onPickAvatarShape = { shapeTarget = ShapeTarget.Avatar },
-                                    onAddBreak = { layout = layout.appendSeparator() },
-                                    onResetAll = { confirmingReset = true },
-                                    modifier = cellModifier,
-                                )
-
-                                is HomepageCell.Group -> HomepageCard(
-                                    entries = cell.entries,
-                                    style = style,
-                                    onEntryClick = { onPreferenceClick(it.navKey) },
-                                    checkedOf = checkedOf,
-                                    onToggle = onToggle,
-                                    searchHint = searchHint,
-                                    modifier = cellModifier,
-                                    backdrop = wallpaperBackdrop.takeIf { cell.wallpaper },
-                                )
-
-                                is HomepageCell.Break -> CardBreakCell(
-                                    editing = editing,
-                                    onDelete = { layout = layout.removeEntry(cell.layoutKey) },
-                                    modifier = cellModifier,
-                                )
-
-                                is HomepageCell.Entry -> Box(modifier = cellModifier) {
-                                    val backdrop = wallpaperBackdrop.takeIf { cell.wallpaper }
-                                    if (cell.item.kind == ItemKind.SEARCH_BAR) {
-                                        InlineSearchBarTile(
-                                            size = cell.size,
-                                            hint = searchHint,
-                                            onClick = onSearchClick,
-                                            clickable = !editing,
-                                            backdrop = backdrop,
-                                        )
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = !editing,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    if (page == 0) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            state = gridState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (glassEnabled) {
+                                        Modifier
+                                            .homepageGlassSource(glassBackdrop)
+                                            .background(MaterialTheme.colorScheme.surfaceContainer)
                                     } else {
-                                        HomepageTile(
-                                            item = cell.item,
-                                            size = cell.size,
-                                            style = style,
-                                            onClick = { onPreferenceClick(cell.item.navKey) },
-                                            clickable = !editing,
-                                            checked = checkedOf(cell.item),
-                                            onCheckedChange = { onToggle(cell.item, it) },
-                                            searchHint = searchHint,
-                                            backdrop = backdrop,
-                                        )
+                                        Modifier
                                     }
+                                )
+                                .then(
                                     if (editing) {
-                                        TileEditControls(
-                                            size = cell.size,
-                                            reorderState = reorderState,
-                                            onOpenOptions = { optionsKey = cell.item.key },
-                                            onResize = {
-                                                layout = layout.withSize(cell.item.key, it)
-                                            },
+                                        Modifier.homepageDragContainer(reorderState) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
+                            contentPadding = PaddingValues(
+                                start = 12.dp,
+                                end = 12.dp,
+                                top = statusBarPadding + tabStripTopOffset,
+                                bottom = bottomChromeClearance,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
+                            verticalArrangement = Arrangement.spacedBy(GRID_TILE_SPACING),
+                        ) {
+                            cells.forEach { cell ->
+                                item(key = cell.key, span = { GridItemSpan(cell.span) }) {
+                                    val dragged = reorderState.draggingKey == cell.key
+                                    val cellModifier = when {
+                                        dragged -> Modifier.draggingItem(reorderState, cell.key)
+                                        editing -> Modifier.animateItem()
+                                        else -> Modifier
+                                    }
+                                    when (cell) {
+                                        is HomepageCell.Chrome -> ChromeContent(
+                                            kind = cell.kind,
+                                            layout = layout,
+                                            catalog = catalog,
+                                            defaultTitle = defaultTitle,
+                                            userName = userName,
+                                            avatarBitmap = avatarBitmap,
+                                            searchHint = searchHint,
+                                            editing = editing,
+                                            onAvatarClick = onAvatarClick,
+                                            onSearchClick = onSearchClick,
+                                            onLayout = { layout = it },
+                                            onPickIconColor = { colorTarget = ColorTarget.Page },
+                                            onPickIconShape = { shapeTarget = ShapeTarget.Page },
+                                            onPickAvatarShape = { shapeTarget = ShapeTarget.Avatar },
+                                            onAddBreak = { layout = layout.appendSeparator() },
+                                            onResetAll = { confirmingReset = true },
+                                            modifier = cellModifier,
                                         )
+
+                                        is HomepageCell.Group -> HomepageCard(
+                                            entries = cell.entries,
+                                            style = style,
+                                            onEntryClick = { onPreferenceClick(it.navKey) },
+                                            checkedOf = checkedOf,
+                                            onToggle = onToggle,
+                                            searchHint = searchHint,
+                                            modifier = cellModifier,
+                                            backdrop = wallpaperBackdrop.takeIf { cell.wallpaper },
+                                        )
+
+                                        is HomepageCell.Break -> CardBreakCell(
+                                            editing = editing,
+                                            onDelete = { layout = layout.removeEntry(cell.layoutKey) },
+                                            modifier = cellModifier,
+                                        )
+
+                                        is HomepageCell.Entry -> Box(modifier = cellModifier) {
+                                            val backdrop = wallpaperBackdrop.takeIf { cell.wallpaper }
+                                            if (cell.item.kind == ItemKind.SEARCH_BAR) {
+                                                InlineSearchBarTile(
+                                                    size = cell.size,
+                                                    hint = searchHint,
+                                                    onClick = onSearchClick,
+                                                    clickable = !editing,
+                                                    backdrop = backdrop,
+                                                )
+                                            } else {
+                                                HomepageTile(
+                                                    item = cell.item,
+                                                    size = cell.size,
+                                                    style = style,
+                                                    onClick = { onPreferenceClick(cell.item.navKey) },
+                                                    clickable = !editing,
+                                                    checked = checkedOf(cell.item),
+                                                    onCheckedChange = { onToggle(cell.item, it) },
+                                                    searchHint = searchHint,
+                                                    backdrop = backdrop,
+                                                )
+                                            }
+                                            if (editing) {
+                                                TileEditControls(
+                                                    size = cell.size,
+                                                    reorderState = reorderState,
+                                                    onOpenOptions = { optionsKey = cell.item.key },
+                                                    onResize = {
+                                                        layout = layout.withSize(cell.item.key, it)
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                    } else {
+                        AlaiPlusPage(
+                            topPadding = statusBarPadding + tabStripTopOffset,
+                            bottomPadding = bottomChromeClearance,
+                            onEntryClick = onAlaiPlusClick,
+                        )
+                    }
+                }
+
+                if (!editing) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                                        Color.Transparent,
+                                    )
+                                )
+                            )
+                            .padding(top = statusBarPadding)
+                    ) {
+                        AlaiPlusTabStrip(
+                            selectedPage = pagerState.currentPage,
+                            onSelectPage = { target ->
+                                pagerScope.launch { pagerState.animateScrollToPage(target) }
+                            },
+                        )
                     }
                 }
 
@@ -443,6 +497,10 @@ fun SettingsHomepageScreen(
                     onDiscard = discardEdits,
                     onReset = { confirmingReset = true },
                     onSave = saveEdits,
+                    editButtonProgress = {
+                        (1f - (pagerState.currentPage + pagerState.currentPageOffsetFraction))
+                            .coerceIn(0f, 1f)
+                    },
                     glass = glassBackdrop.takeIf { glassEnabled },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -706,9 +764,12 @@ private fun BottomChrome(
     onDiscard: () -> Unit,
     onReset: () -> Unit,
     onSave: () -> Unit,
+    editButtonProgress: () -> Float = { 1f },
     glass: HomepageGlassBackdrop? = null,
     modifier: Modifier = Modifier,
 ) {
+    val rawProgress = editButtonProgress().coerceIn(0f, 1f)
+    val progress = rawProgress * rawProgress * (3f - 2f * rawProgress)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -744,18 +805,58 @@ private fun BottomChrome(
                         glass = glass,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(10.dp))
-                    EditModeButton(onClick = onEnterEditMode, glass = glass)
+                    if (progress > 0.001f) {
+                        Spacer(Modifier.width(10.dp * progress))
+                        AnimatedEditModeButton(
+                            progress = progress,
+                            onClick = {
+                                if (progress > 0.5f) onEnterEditMode()
+                            },
+                            glass = glass,
+                        )
+                    }
                 }
 
-                else -> {
+                progress > 0.001f -> {
                     Spacer(Modifier.weight(1f))
-                    EditModeButton(onClick = onEnterEditMode)
+                    AnimatedEditModeButton(
+                        progress = progress,
+                        onClick = {
+                            if (progress > 0.5f) onEnterEditMode()
+                        },
+                    )
                 }
             }
         }
         Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
+}
+
+@Composable
+private fun AnimatedEditModeButton(
+    progress: Float,
+    onClick: () -> Unit,
+    glass: HomepageGlassBackdrop? = null,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    EditModeButton(
+        onClick = onClick,
+        glass = glass,
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val width = (placeable.width * progress).roundToInt()
+                layout(width, placeable.height) {
+                    placeable.placeRelative(width - placeable.width, 0)
+                }
+            }
+            .graphicsLayer {
+                transformOrigin = TransformOrigin(if (isRtl) 0f else 1f, 0.5f)
+                scaleX = progress
+                scaleY = progress
+                alpha = progress
+            },
+    )
 }
 
 object SettingsHomepageComposeInterop {
@@ -773,6 +874,7 @@ object SettingsHomepageComposeInterop {
         onSearchClick: Runnable,
         onAvatarClick: Runnable,
         onPreferenceClick: Consumer<String>,
+        onAlaiPlusClick: Consumer<AlaiPlusEntry>,
         onWifiToggle: Consumer<Boolean>,
         onAirplaneToggle: Consumer<Boolean>,
         onEditModeChanged: Consumer<Boolean>,
@@ -816,6 +918,7 @@ object SettingsHomepageComposeInterop {
                     onSearchClick = { onSearchClick.run() },
                     onAvatarClick = { onAvatarClick.run() },
                     onPreferenceClick = { onPreferenceClick.accept(it) },
+                    onAlaiPlusClick = { onAlaiPlusClick.accept(it) },
                     userName = userNameMutableState.value,
                     avatarBitmap = avatarBitmapMutableState.value,
                     isWifiEnabled = wifiEnabledMutableState.value,

@@ -207,14 +207,6 @@ fun rememberHomepageCatalog(
 
     builder.add(
         HomepageItem(
-            key = "top_level_lunaris",
-            title = "Singularity",
-            summary = stringResource(R.string.lunaris_dashboard_summary),
-            iconRes = R.drawable.ic_settings_lunaris_filled,
-        )
-    )
-    builder.add(
-        HomepageItem(
             key = "top_level_wallpaper",
             title = "Wallpaper & styles",
             summary = stringResource(R.string.wallpaper_dashboard_summary),
