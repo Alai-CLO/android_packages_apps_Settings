@@ -321,7 +321,7 @@ fun SettingsHomepageScreen(
     val cells = buildCells(layout, catalog, editing)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val tabStripTopOffset = if (editing) 0.dp else 52.dp
+    val tabStripTopOffset = if (editing) 0.dp else 60.dp
     val bottomChromeClearance = SEARCH_BAR_HEIGHT + SEARCH_BAR_BOTTOM_PADDING * 2 +
         navBarPadding + 8.dp
 

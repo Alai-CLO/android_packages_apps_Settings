@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.LightMode
@@ -52,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,7 +93,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_themes_store",
                 title = "Themes",
                 summary = "Themes, icons & fonts",
-                icon = Icons.Outlined.Palette,
+                iconRes = R.drawable.ic_themes,
                 targetPackage = "com.android.axion.axthemestore",
                 targetClass = "com.android.axion.axthemestore.MainActivity",
                 isExternalApp = true,
@@ -102,7 +102,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_colors",
                 title = "Colors",
                 summary = "Monet palette & style",
-                iconRes = R.drawable.ic_lunaris_themes,
+                icon = Icons.Outlined.Palette,
                 targetPackage = "org.lunaris.monet",
                 targetClass = "org.lunaris.monet.MainActivity",
                 isExternalApp = true,
@@ -111,14 +111,14 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_ui",
                 title = "UI",
                 summary = "Headers, animations, ripple & pop-up",
-                iconRes = R.drawable.ic_lunaris_themes,
+                iconRes = R.drawable.ic_settings_display,
                 fragment = "org.lunaris.settings.fragments.themes.Themes",
             ),
             AlaiPlusEntry(
                 key = "alai_lockscreen",
                 title = "Lock Screen",
                 summary = "Clocks, AOD, weather & gestures",
-                iconRes = R.drawable.ic_lunaris_lock_screen,
+                iconRes = R.drawable.ic_lock_screen,
                 fragment = "org.lunaris.settings.fragments.lockscreen.LockScreen",
             ),
         ),
@@ -130,14 +130,14 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_qs",
                 title = "Quick Settings",
                 summary = "Tiles, blur, sliders & scrims",
-                iconRes = R.drawable.ic_lunaris_quick_settings,
+                iconRes = R.drawable.ic_quick_settings,
                 fragment = "org.lunaris.settings.fragments.quicksettings.QuickSettings",
             ),
             AlaiPlusEntry(
                 key = "alai_statusbar",
                 title = "Status Bar",
                 summary = "Icons, clock, battery & logo",
-                iconRes = R.drawable.ic_lunaris_status_bar,
+                iconRes = R.drawable.ic_status_bar,
                 fragment = "org.lunaris.settings.fragments.statusbar.StatusBar",
             ),
             AlaiPlusEntry(
@@ -151,7 +151,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_notifications",
                 title = "Notifications",
                 summary = "Heads-up, islands, flash & LEDs",
-                iconRes = R.drawable.ic_lunaris_notifications,
+                iconRes = R.drawable.ic_notifications_v2,
                 fragment = "org.lunaris.settings.fragments.notifications.Notifications",
             ),
         ),
@@ -170,21 +170,21 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_buttons",
                 title = "Buttons",
                 summary = "Bezel animations, keys & volume",
-                iconRes = R.drawable.ic_lunaris_power_menu,
+                icon = Icons.Outlined.Devices,
                 fragment = "org.lunaris.settings.fragments.buttons.Buttons",
             ),
             AlaiPlusEntry(
                 key = "alai_edgego",
                 title = "EdgeGo",
                 summary = "Edge gestures & shortcuts",
-                icon = Icons.Outlined.Devices,
+                iconRes = R.drawable.ic_settings_gestures,
                 fragment = "org.lunaris.settings.fragments.buttons.EdgeGoSettings",
             ),
             AlaiPlusEntry(
                 key = "alai_power_menu",
                 title = "Power Menu",
                 summary = "Actions & lock verification",
-                iconRes = R.drawable.ic_lunaris_power_menu,
+                iconRes = R.drawable.ic_power_menu,
                 fragment = "org.lunaris.settings.fragments.buttons.PowerMenuActions",
             ),
         ),
@@ -196,7 +196,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_gamespace",
                 title = "Game Space",
                 summary = "Gaming tools & overlay",
-                icon = Icons.Outlined.Apps,
+                iconRes = R.drawable.ic_videogame_vd_theme_24,
                 targetPackage = "io.chaldeaprjkt.gamespace",
                 targetClass = "io.chaldeaprjkt.gamespace.settings.SettingsActivity",
                 isExternalApp = true,
@@ -214,7 +214,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_optimizer",
                 title = "Optimizer",
                 summary = "Dexopt, cache & cleanup",
-                icon = Icons.Outlined.BatteryStd,
+                iconRes = R.drawable.ic_settings_memory,
                 targetPackage = "com.lunaris.optimizer",
                 targetClass = "com.lunaris.optimizer.MainActivity",
                 isExternalApp = true,
@@ -223,7 +223,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_system",
                 title = "System",
                 summary = "Install bypass, dock, shake & more",
-                iconRes = R.drawable.ic_lunaris_miscellaneous,
+                iconRes = R.drawable.ic_miscellaneous,
                 fragment = "org.lunaris.settings.fragments.miscellaneous.Miscellaneous",
             ),
         ),
@@ -242,7 +242,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_edge_aurora",
                 title = "Edge Aurora",
                 summary = "Per-app edge glow",
-                iconRes = R.drawable.ic_lunaris_themes,
+                iconRes = R.drawable.ic_settings_night_display,
                 fragment = "org.lunaris.settings.fragments.themes.EdgeAuroraSettings",
             ),
             AlaiPlusEntry(
@@ -273,7 +273,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 icon = Icons.Outlined.OpenInFull,
                 targetPackage = "com.android.settings",
                 targetClass = "org.lunaris.settings.fragments.themes.DisplayCutoutForceFullscreenActivity",
-                isExternalApp = true,
+                isExternalApp = false,
             ),
             AlaiPlusEntry(
                 key = "alai_smart_pixels",
@@ -286,7 +286,7 @@ private fun buildAlaiPlusGroups(): List<AlaiPlusGroup> = listOf(
                 key = "alai_spoofing",
                 title = "Spoofing",
                 summary = "Play Integrity & device props",
-                iconRes = R.drawable.ic_lunaris_spoofing,
+                iconRes = R.drawable.ic_backup,
                 fragment = "org.lunaris.settings.fragments.miscellaneous.Spoofing",
             ),
             AlaiPlusEntry(
@@ -380,7 +380,7 @@ internal fun AlaiPlusPage(
     onEntryClick: (AlaiPlusEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val groups = buildAlaiPlusGroups()
+    val groups = remember { buildAlaiPlusGroups() }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -397,11 +397,22 @@ internal fun AlaiPlusPage(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(
-                    text = "Alai CLO",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_alai_logo),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Alai CLO",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Text(
                     text = "AlaiPlus",
                     style = MaterialTheme.typography.displaySmall,

@@ -6587,6 +6587,17 @@ SPDX-License-Identifier: BSD-3-Clause-Clear -->
 
         <!-- This is the longest AndroidManifest.xml ever. -->
 
+        <!-- Alai CLO Easter Egg / Space Shooter -->
+        <activity android:name=".logo.PlatLogoActivity"
+                android:configChanges="orientation|keyboardHidden|screenSize"
+                android:exported="true"
+                android:theme="@style/EggStyle">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- The Singularity -->
         <activity android:name="Settings$LunarisSettingsActivity"
                 android:label="@string/lunaris_dashboard_title"
