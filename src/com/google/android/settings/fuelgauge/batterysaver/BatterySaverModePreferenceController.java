@@ -6,7 +6,6 @@ import android.content.IntentFilter;
 import android.database.ContentObserver;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.Looper;
 import android.util.Log;
 import android.util.Pair;
@@ -21,6 +20,9 @@ import com.android.settingslib.core.lifecycle.events.OnPause;
 import com.android.settingslib.core.lifecycle.events.OnResume;
 import com.android.settingslib.widget.SelectorWithWidgetPreference;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class BatterySaverModePreferenceController extends BasePreferenceController
         implements SelectorWithWidgetPreference.OnClickListener,
                 LifecycleObserver,
@@ -31,7 +33,7 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
     private final ContentObserver mContentObserver;
     boolean mCurrentBatterySaverMode;
     SelectorWithWidgetPreference mExtremePreference;
-    private HandlerThread mHandlerThread;
+    private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
     boolean mIsFlipendoAggressiveMode;
     boolean mIsFlipendoEnabled;
 
@@ -84,11 +86,8 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
                         BatterySaverModePreferenceController.this.refreshFlipendoStates();
                         BatterySaverModePreferenceController batterySaverModePreferenceController =
                                 BatterySaverModePreferenceController.this;
-                        if (batterySaverModePreferenceController.mIsFlipendoAggressiveMode) {
-                            return;
-                        }
                         batterySaverModePreferenceController.updateSaverModeSelection(
-                                !batterySaverModePreferenceController.mIsFlipendoEnabled);
+                                !batterySaverModePreferenceController.isExtremeSelected());
                     }
                 };
     }
@@ -107,35 +106,34 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
     @Override
     public void onRadioButtonClicked(SelectorWithWidgetPreference selectorWithWidgetPreference) {
         String key = selectorWithWidgetPreference.getKey();
-        if (key.equals("extreme_battery_saver")) {
-            updateSaverModeSelection(false);
-        } else if (key.equals("basic_battery_saver")) {
-            updateSaverModeSelection(true);
+        final boolean isExtreme;
+        if ("extreme_battery_saver".equals(key)) {
+            isExtreme = true;
+        } else if ("basic_battery_saver".equals(key)) {
+            isExtreme = false;
+        } else {
+            return;
         }
-        if (this.mIsFlipendoEnabled) {
-            this.mCurrentBatterySaverMode = this.mExtremePreference.isChecked();
-        }
+        updateSaverModeSelection(!isExtreme);
+        mCurrentBatterySaverMode = !isExtreme;
+        mIsFlipendoAggressiveMode = isExtreme;
+        final int mode = isExtreme ? 1 : 0;
+        mExecutor.execute(() -> updateBatterySaverMode(mContext.getApplicationContext(), mode));
     }
 
     @Override
     public void onResume() {
         try {
-            boolean z = false;
             this.mContext
                     .getContentResolver()
                     .registerContentObserver(
                             FlipendoUtils.FLIPENDO_ENABLED_OBSERVABLE_URI,
                             false,
                             this.mContentObserver);
-            SelectorWithWidgetPreference selectorWithWidgetPreference = this.mBasicPreference;
-            if (selectorWithWidgetPreference != null) {
-                this.mCurrentBatterySaverMode = selectorWithWidgetPreference.isChecked();
-            }
             refreshFlipendoStates();
-            if (!this.mIsFlipendoEnabled && !this.mIsFlipendoAggressiveMode) {
-                z = true;
-            }
-            updateSaverModeSelection(z);
+            final boolean isBasic = !isExtremeSelected();
+            this.mCurrentBatterySaverMode = isBasic;
+            updateSaverModeSelection(isBasic);
         } catch (Exception e) {
             Log.e(TAG, "onResume() failed", e);
         }
@@ -143,34 +141,19 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
 
     @Override
     public void onPause() {
-        this.mContext.getContentResolver().unregisterContentObserver(this.mContentObserver);
-        if (this.mCurrentBatterySaverMode == this.mBasicPreference.isChecked()) {
-            return;
+        try {
+            this.mContext.getContentResolver().unregisterContentObserver(this.mContentObserver);
+        } catch (Exception e) {
+            Log.w(TAG, "unregisterContentObserver() failed", e);
         }
-        if (!this.mIsFlipendoAggressiveMode
-                && this.mIsFlipendoEnabled
-                && this.mExtremePreference.isChecked()) {
-            return;
-        }
-        HandlerThread handlerThread = new HandlerThread(TAG);
-        this.mHandlerThread = handlerThread;
-        handlerThread.start();
-        new Handler(this.mHandlerThread.getLooper())
-                .post(
-                        new Runnable() {
-                            @Override
-                            public final void run() {
-                                updateBatterySaverMode(
-                                        BatterySaverModePreferenceController.this.mContext,
-                                        !BatterySaverModePreferenceController.this.mBasicPreference
-                                                        .isChecked()
-                                                ? 1
-                                                : 0);
-                            }
-                        });
+    }
+
+    private boolean isExtremeSelected() {
+        return this.mIsFlipendoAggressiveMode || this.mIsFlipendoEnabled;
     }
 
     private void initRadioButton(PreferenceCategory preferenceCategory) {
+        final boolean isExtreme = isExtremeSelected();
         SelectorWithWidgetPreference selectorWithWidgetPreference =
                 (SelectorWithWidgetPreference)
                         preferenceCategory.findPreference("basic_battery_saver");
@@ -178,7 +161,7 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
         if (selectorWithWidgetPreference != null) {
             selectorWithWidgetPreference.setExtraWidgetOnClickListener(null);
             this.mBasicPreference.setOnClickListener(this);
-            this.mBasicPreference.setChecked(!this.mIsFlipendoAggressiveMode);
+            this.mBasicPreference.setChecked(!isExtreme);
         }
         SelectorWithWidgetPreference selectorWithWidgetPreference2 =
                 (SelectorWithWidgetPreference)
@@ -193,7 +176,7 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
                         }
                     });
             this.mExtremePreference.setOnClickListener(this);
-            this.mExtremePreference.setChecked(this.mIsFlipendoAggressiveMode);
+            this.mExtremePreference.setChecked(isExtreme);
         }
     }
 
@@ -224,11 +207,6 @@ public class BatterySaverModePreferenceController extends BasePreferenceControll
                             bundle);
         } catch (Exception e) {
             Log.e(TAG, "updateBatterySaverMode() failed", e);
-        }
-        HandlerThread handlerThread = this.mHandlerThread;
-        if (handlerThread != null) {
-            handlerThread.quitSafely();
-            this.mHandlerThread = null;
         }
     }
 
