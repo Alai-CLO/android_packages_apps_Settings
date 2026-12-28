@@ -22,6 +22,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -65,6 +66,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -72,9 +74,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -92,45 +96,35 @@ import androidx.compose.ui.unit.dp
 private val RESIZE_STEP = 44.dp
 private val DEFAULT_AVATAR_SHAPE = HeaderConfig().avatarShape
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EditModeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     glass: HomepageGlassBackdrop? = null,
 ) {
+    val buttonShape = MaterialShapes.Cookie6Sided.toShape()
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .size(SEARCH_BAR_HEIGHT)
-            .clip(CircleShape)
-            .then(
-                if (glass != null) {
-                    Modifier
-                        .homepageGlass(
-                            backdrop = glass,
-                            shape = CircleShape,
-                            tint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                            highlight = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.5f),
-                        )
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                            CircleShape,
-                        )
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(onClick = onClick),
-        shape = CircleShape,
-        color = if (glass != null) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
-        shadowElevation = if (glass != null) 0.dp else 12.dp,
-        tonalElevation = if (glass != null) 0.dp else 6.dp,
+            .pressScale(interactionSource, 0.9f)
+            .clip(buttonShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+        shape = buttonShape,
+        color = MaterialTheme.colorScheme.primary,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
                 contentDescription = "Customise homepage",
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(22.dp),
             )
         }

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,8 +69,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -108,9 +112,11 @@ private sealed class HomepageCell(val key: String, val span: Int) {
         HomepageCell("card:${entries.first().key}", 2)
 
     class Break(val layoutKey: String) : HomepageCell(reorderCellKey(layoutKey), 2)
+
+    class Section(val title: String, keySuffix: String) : HomepageCell("section:$title:$keySuffix", 2)
 }
 
-private enum class ChromeKind { HEADER, STYLE_PANEL, TOP_SEARCH, SEARCH_BREAK, HIDDEN_TRAY }
+private enum class ChromeKind { HEADER, CAROUSEL, STYLE_PANEL, TOP_SEARCH, SEARCH_BREAK, HIDDEN_TRAY }
 
 private sealed class ColorTarget {
 
@@ -134,7 +140,11 @@ private fun buildCells(
     editing: Boolean,
 ): List<HomepageCell> {
     val cells = mutableListOf<HomepageCell>()
-    cells += HomepageCell.Chrome(ChromeKind.HEADER)
+    if (editing) {
+        cells += HomepageCell.Chrome(ChromeKind.HEADER)
+    } else {
+        cells += HomepageCell.Chrome(ChromeKind.CAROUSEL)
+    }
     if (layout.searchBar == SearchBarPosition.TOP) {
         cells += HomepageCell.Chrome(ChromeKind.TOP_SEARCH)
         if (layout.searchBarBreak) {
@@ -147,6 +157,15 @@ private fun buildCells(
 
     val pendingRows = mutableListOf<HomepageItem>()
     var pendingWallpaper = false
+    var lastCategory: String? = null
+    fun emitSectionIfNeeded(category: String?, suffix: String) {
+        if (editing || category == null || category == lastCategory) return
+        while (cells.lastOrNull() is HomepageCell.Break) {
+            cells.removeAt(cells.lastIndex)
+        }
+        cells += HomepageCell.Section(category, suffix)
+        lastCategory = category
+    }
     fun flushRows() {
         if (pendingRows.isNotEmpty()) {
             cells += HomepageCell.Group(pendingRows.toList(), pendingWallpaper)
@@ -174,11 +193,21 @@ private fun buildCells(
         val wallpaper = layout.usesWallpaper(key)
         val mergeable = !editing && size == TileSize.ROW && item.kind != ItemKind.SEARCH_BAR
         if (mergeable) {
-            if (pendingRows.isNotEmpty() && wallpaper != pendingWallpaper) flushRows()
+            val categoryChanged = !editing && pendingRows.isNotEmpty() &&
+                resolved.category != pendingRows.first().category
+            if (pendingRows.isNotEmpty() && (wallpaper != pendingWallpaper || categoryChanged)) {
+                flushRows()
+            }
+            if (pendingRows.isEmpty()) {
+                emitSectionIfNeeded(resolved.category, resolved.key)
+            }
             pendingWallpaper = wallpaper
             pendingRows += resolved
         } else {
             flushRows()
+            if (item.kind != ItemKind.SEARCH_BAR) {
+                emitSectionIfNeeded(resolved.category, resolved.key)
+            }
             cells += HomepageCell.Entry(resolved, size, wallpaper)
         }
     }
@@ -190,6 +219,15 @@ private fun buildCells(
         while (cells.lastOrNull() is HomepageCell.Break) cells.removeAt(cells.lastIndex)
     }
     return cells
+}
+
+private fun categoryToneOf(category: String?): HomepageTone = when (category) {
+    "Connectivity" -> HomepageTone.PRIMARY
+    "Display & Sound" -> HomepageTone.TERTIARY
+    "Apps & Power" -> HomepageTone.SECONDARY
+    "Security & Privacy" -> HomepageTone.PRIMARY
+    "System & Support" -> HomepageTone.NEUTRAL
+    else -> HomepageTone.PRIMARY
 }
 
 private fun HomepageCell?.isContent(): Boolean =
@@ -210,6 +248,8 @@ fun SettingsHomepageScreen(
     isSupportAvailable: Boolean = false,
     isWellbeingAvailable: Boolean = false,
     isGoogleAvailable: Boolean = false,
+    isAccountsAndBackupAvailable: Boolean = false,
+    isSupervisionAvailable: Boolean = false,
     isWifiEnabled: Boolean = true,
     wifiSummary: String? = null,
     onWifiToggle: (Boolean) -> Unit = {},
@@ -232,6 +272,8 @@ fun SettingsHomepageScreen(
         isSupportAvailable = isSupportAvailable,
         isWellbeingAvailable = isWellbeingAvailable,
         isGoogleAvailable = isGoogleAvailable,
+        isAccountsAndBackupAvailable = isAccountsAndBackupAvailable,
+        isSupervisionAvailable = isSupervisionAvailable,
         wifiSummary = wifiSummary,
         airplaneSummary = airplaneSummary,
         googleAvatar = googleAvatar,
@@ -264,7 +306,7 @@ fun SettingsHomepageScreen(
     val editing = snapshot != null
     val style = layout.tileStyle()
     val searchHint = remember { SEARCH_HINTS.random() }
-    val wallpaperBackdrop = rememberWallpaperBackdrop(layout.wallpaperCards.isNotEmpty())
+    val wallpaperBackdrop: androidx.compose.ui.graphics.ImageBitmap? = null
 
     val checkedOf: (HomepageItem) -> Boolean = { item ->
         when (item.key) {
@@ -312,8 +354,7 @@ fun SettingsHomepageScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val pagerScope = rememberCoroutineScope()
     val glassBackdrop = rememberHomepageGlassBackdrop()
-    val glassEnabled = layout.bottomBarGlass &&
-        (editing || layout.searchBar == SearchBarPosition.BOTTOM)
+    val glassEnabled = false
     val reorderState = rememberGridReorderState(gridState) { from, to ->
         layout = layout.move(from, to)
     }
@@ -321,14 +362,14 @@ fun SettingsHomepageScreen(
     val cells = buildCells(layout, catalog, editing)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val tabStripTopOffset = if (editing) 0.dp else 60.dp
+    val tabStripTopOffset = if (editing) 0.dp else 64.dp
     val bottomChromeClearance = SEARCH_BAR_HEIGHT + SEARCH_BAR_BOTTOM_PADDING * 2 +
         navBarPadding + 8.dp
 
     AxionTheme {
         Surface(
             modifier = modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = homepageCanvasColor(),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 HorizontalPager(
@@ -342,15 +383,6 @@ fun SettingsHomepageScreen(
                             state = gridState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (glassEnabled) {
-                                        Modifier
-                                            .homepageGlassSource(glassBackdrop)
-                                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
                                 .then(
                                     if (editing) {
                                         Modifier.homepageDragContainer(reorderState) {
@@ -387,8 +419,10 @@ fun SettingsHomepageScreen(
                                             avatarBitmap = avatarBitmap,
                                             searchHint = searchHint,
                                             editing = editing,
+                                            isGoogleAvailable = isGoogleAvailable,
                                             onAvatarClick = onAvatarClick,
                                             onSearchClick = onSearchClick,
+                                            onPreferenceClick = onPreferenceClick,
                                             onLayout = { layout = it },
                                             onPickIconColor = { colorTarget = ColorTarget.Page },
                                             onPickIconShape = { shapeTarget = ShapeTarget.Page },
@@ -407,12 +441,27 @@ fun SettingsHomepageScreen(
                                             searchHint = searchHint,
                                             modifier = cellModifier,
                                             backdrop = wallpaperBackdrop.takeIf { cell.wallpaper },
+                                            tone = categoryToneOf(cell.entries.firstOrNull()?.category),
                                         )
 
                                         is HomepageCell.Break -> CardBreakCell(
                                             editing = editing,
                                             onDelete = { layout = layout.removeEntry(cell.layoutKey) },
                                             modifier = cellModifier,
+                                        )
+
+                                        is HomepageCell.Section -> Text(
+                                            text = cell.title.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 10.5.sp,
+                                                letterSpacing = 1.0.sp,
+                                            ),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 6.dp, end = 6.dp, top = 8.dp),
                                         )
 
                                         is HomepageCell.Entry -> Box(modifier = cellModifier) {
@@ -436,6 +485,7 @@ fun SettingsHomepageScreen(
                                                     onCheckedChange = { onToggle(cell.item, it) },
                                                     searchHint = searchHint,
                                                     backdrop = backdrop,
+                                                    tone = categoryToneOf(cell.item.category),
                                                 )
                                             }
                                             if (editing) {
@@ -467,19 +517,16 @@ fun SettingsHomepageScreen(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.surfaceContainer,
-                                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
-                                        Color.Transparent,
-                                    )
-                                )
-                            )
+                            .background(homepageCanvasColor())
                             .padding(top = statusBarPadding)
                     ) {
-                        AlaiPlusTabStrip(
+                        val settingsTitle = layout.header.customTitle ?: defaultTitle
+                        AlaiPlusTopBar(
                             selectedPage = pagerState.currentPage,
+                            title = if (pagerState.currentPage == 0) settingsTitle else "AlaiPlus",
+                            greeting = userName?.takeIf {
+                                pagerState.currentPage == 0 && layout.header.showGreeting
+                            }?.let { "Hi, $it" },
                             onSelectPage = { target ->
                                 pagerScope.launch { pagerState.animateScrollToPage(target) }
                             },
@@ -696,8 +743,10 @@ private fun ChromeContent(
     avatarBitmap: Bitmap?,
     searchHint: String,
     editing: Boolean,
+    isGoogleAvailable: Boolean,
     onAvatarClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onPreferenceClick: (String) -> Unit,
     onLayout: (HomepageLayout) -> Unit,
     onPickIconColor: () -> Unit,
     onPickIconShape: () -> Unit,
@@ -713,6 +762,15 @@ private fun ChromeContent(
             greeting = userName?.takeIf { layout.header.showGreeting }?.let { "Hi, $it" },
             avatarBitmap = avatarBitmap,
             onAvatarClick = { if (!editing) onAvatarClick() },
+            modifier = modifier,
+        )
+
+        ChromeKind.CAROUSEL -> DevicePulseCarousel(
+            userName = userName,
+            avatarBitmap = avatarBitmap,
+            isGoogleAvailable = isGoogleAvailable,
+            onAvatarClick = onAvatarClick,
+            onPreferenceClick = onPreferenceClick,
             modifier = modifier,
         )
 
@@ -775,7 +833,7 @@ private fun BottomChrome(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer),
+                    listOf(Color.Transparent, homepageCanvasColor()),
                 )
             )
     ) {
@@ -890,6 +948,8 @@ object SettingsHomepageComposeInterop {
         isSupportAvailable: Boolean,
         isWellbeingAvailable: Boolean,
         isGoogleAvailable: Boolean,
+        isAccountsAndBackupAvailable: Boolean = false,
+        isSupervisionAvailable: Boolean = false,
     ) {
         val controller = HomepageEditController()
         editController = controller
@@ -938,6 +998,8 @@ object SettingsHomepageComposeInterop {
                     isSupportAvailable = isSupportAvailable,
                     isWellbeingAvailable = isWellbeingAvailable,
                     isGoogleAvailable = isGoogleAvailable,
+                    isAccountsAndBackupAvailable = isAccountsAndBackupAvailable,
+                    isSupervisionAvailable = isSupervisionAvailable,
                     editController = controller,
                 )
             }

@@ -77,6 +77,7 @@ data class HomepageItem(
     val kind: ItemKind = ItemKind.NAVIGATION,
     val navKey: String = key,
     val iconBitmap: Bitmap? = null,
+    val category: String? = null,
 )
 
 fun HomepageLayout.resolve(item: HomepageItem): HomepageItem {
@@ -144,14 +145,15 @@ fun rememberHomepageCatalog(
     isSupportAvailable: Boolean,
     isWellbeingAvailable: Boolean,
     isGoogleAvailable: Boolean,
+    isAccountsAndBackupAvailable: Boolean = false,
+    isSupervisionAvailable: Boolean = false,
     wifiSummary: String?,
     airplaneSummary: String? = null,
     googleAvatar: Bitmap? = null,
 ): HomepageCatalog {
     val builder = CatalogBuilder()
 
-    builder.addIf(
-        isGoogleAvailable,
+    builder.add(
         HomepageItem(
             key = KEY_GOOGLE,
             iconBitmap = googleAvatar,
@@ -161,8 +163,8 @@ fun rememberHomepageCatalog(
             monoIcon = Icons.Outlined.AccountCircle,
             tintIcon = false,
         ),
+        hiddenByDefault = true,
     )
-    if (isGoogleAvailable) builder.cardBreak()
 
     builder.add(
         HomepageItem(
@@ -171,6 +173,7 @@ fun rememberHomepageCatalog(
             summary = "Bluetooth, pairing",
             icon = Icons.Outlined.Devices,
             defaultSize = TileSize.SMALL,
+            category = "Connectivity",
         )
     )
     builder.add(
@@ -180,6 +183,7 @@ fun rememberHomepageCatalog(
             summary = "Network & connectivity",
             icon = Icons.Outlined.Wifi,
             defaultSize = TileSize.SMALL,
+            category = "Connectivity",
         )
     )
     builder.add(
@@ -190,6 +194,7 @@ fun rememberHomepageCatalog(
             icon = Icons.Outlined.Wifi,
             kind = ItemKind.TOGGLE,
             navKey = "top_level_network",
+            category = "Connectivity",
         )
     )
     builder.add(
@@ -200,6 +205,7 @@ fun rememberHomepageCatalog(
             icon = Icons.Outlined.AirplanemodeActive,
             kind = ItemKind.TOGGLE,
             navKey = "top_level_network",
+            category = "Connectivity",
         ),
         hiddenByDefault = true,
     )
@@ -211,10 +217,9 @@ fun rememberHomepageCatalog(
             title = "Wallpaper & styles",
             summary = stringResource(R.string.wallpaper_dashboard_summary),
             icon = Icons.Outlined.Wallpaper,
+            category = "Display & Sound",
         )
     )
-    builder.cardBreak()
-
     builder.addIf(
         isCommunalAvailable,
         HomepageItem(
@@ -222,6 +227,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.communal_settings_title),
             summary = stringResource(R.string.communal_settings_summary),
             icon = Icons.Outlined.Home,
+            category = "Display & Sound",
         ),
     )
     builder.add(
@@ -230,6 +236,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.display_settings),
             summary = stringResource(R.string.display_dashboard_summary),
             icon = Icons.Outlined.LightMode,
+            category = "Display & Sound",
         )
     )
     builder.add(
@@ -238,6 +245,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.sound_settings),
             summary = stringResource(R.string.sound_dashboard_summary),
             icon = Icons.Outlined.VolumeUp,
+            category = "Display & Sound",
         )
     )
     builder.add(
@@ -246,6 +254,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.configure_notification_settings),
             summary = stringResource(R.string.notification_dashboard_summary),
             icon = Icons.Outlined.Notifications,
+            category = "Display & Sound",
         )
     )
     builder.add(
@@ -254,6 +263,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.zen_modes_list_title),
             summary = "Do Not Disturb, custom modes",
             icon = Icons.Outlined.DoNotDisturb,
+            category = "Display & Sound",
         )
     )
     builder.cardBreak()
@@ -264,6 +274,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.apps_dashboard_title),
             summary = stringResource(R.string.app_and_notification_dashboard_summary),
             icon = Icons.Outlined.Apps,
+            category = "Apps & Power",
         )
     )
     builder.add(
@@ -272,6 +283,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.power_usage_summary_title),
             summary = "Battery usage, Battery Saver",
             icon = Icons.Outlined.BatteryStd,
+            category = "Apps & Power",
         )
     )
     builder.add(
@@ -280,68 +292,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.storage_settings),
             summary = "Used and free space",
             icon = Icons.Outlined.Storage,
-        )
-    )
-    builder.cardBreak()
-
-    builder.add(
-        HomepageItem(
-            key = "top_level_accessibility",
-            title = stringResource(R.string.accessibility_settings),
-            summary = stringResource(R.string.accessibility_settings_summary),
-            icon = Icons.Outlined.Accessibility,
-        )
-    )
-    if (isSafetyCenterAvailable) {
-        builder.add(
-            HomepageItem(
-                key = "top_level_safety_center",
-                title = stringResource(R.string.safety_center_title),
-                summary = stringResource(R.string.safety_center_summary),
-                icon = Icons.Outlined.GppGood,
-            )
-        )
-    } else {
-        builder.add(
-            HomepageItem(
-                key = "top_level_security",
-                title = stringResource(R.string.security_settings_title),
-                summary = stringResource(R.string.security_dashboard_summary),
-                icon = Icons.Outlined.Lock,
-            )
-        )
-        builder.add(
-            HomepageItem(
-                key = "top_level_privacy",
-                title = stringResource(R.string.privacy_dashboard_title),
-                summary = stringResource(R.string.privacy_dashboard_summary),
-                icon = Icons.Outlined.PrivacyTip,
-            )
-        )
-    }
-    builder.add(
-        HomepageItem(
-            key = "top_level_location",
-            title = stringResource(R.string.location_settings_title),
-            summary = "App access to location",
-            icon = Icons.Outlined.LocationOn,
-        )
-    )
-    builder.addIf(
-        isEmergencyAvailable,
-        HomepageItem(
-            key = "top_level_emergency",
-            title = stringResource(R.string.emergency_settings_preference_title),
-            summary = stringResource(R.string.emergency_dashboard_summary),
-            icon = Icons.Outlined.Emergency,
-        ),
-    )
-    builder.add(
-        HomepageItem(
-            key = "top_level_accounts",
-            title = stringResource(R.string.account_dashboard_title_with_passkeys),
-            summary = "Accounts, passkeys, sync",
-            icon = Icons.Outlined.AccountCircle,
+            category = "Apps & Power",
         )
     )
     builder.addIf(
@@ -351,16 +302,107 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.wellbeing_title),
             summary = "Screen time, app timers",
             icon = Icons.Outlined.SelfImprovement,
+            category = "Apps & Power",
+        ),
+    )
+    builder.cardBreak()
+
+    if (isSafetyCenterAvailable) {
+        builder.add(
+            HomepageItem(
+                key = "top_level_safety_center",
+                title = stringResource(R.string.safety_center_title),
+                summary = stringResource(R.string.safety_center_summary),
+                icon = Icons.Outlined.GppGood,
+                category = "Security & Privacy",
+            )
+        )
+    } else {
+        builder.add(
+            HomepageItem(
+                key = "top_level_security",
+                title = stringResource(R.string.security_settings_title),
+                summary = stringResource(R.string.security_dashboard_summary),
+                icon = Icons.Outlined.Lock,
+                category = "Security & Privacy",
+            )
+        )
+        builder.add(
+            HomepageItem(
+                key = "top_level_privacy",
+                title = stringResource(R.string.privacy_dashboard_title),
+                summary = stringResource(R.string.privacy_dashboard_summary),
+                icon = Icons.Outlined.PrivacyTip,
+                category = "Security & Privacy",
+            )
+        )
+    }
+    builder.add(
+        HomepageItem(
+            key = "top_level_location",
+            title = stringResource(R.string.location_settings_title),
+            summary = "App access to location",
+            icon = Icons.Outlined.LocationOn,
+            category = "Security & Privacy",
+        )
+    )
+    builder.addIf(
+        isEmergencyAvailable,
+        HomepageItem(
+            key = "top_level_emergency",
+            title = stringResource(R.string.emergency_settings_preference_title),
+            summary = stringResource(R.string.emergency_dashboard_summary),
+            icon = Icons.Outlined.Emergency,
+            category = "Security & Privacy",
+        ),
+    )
+    builder.add(
+        HomepageItem(
+            key = "top_level_accounts",
+            title = stringResource(R.string.account_dashboard_title_with_passkeys),
+            summary = "Accounts, passkeys, sync",
+            icon = Icons.Outlined.AccountCircle,
+            category = "Security & Privacy",
+        )
+    )
+    builder.addIf(
+        isAccountsAndBackupAvailable,
+        HomepageItem(
+            key = "top_level_accounts_and_backup",
+            title = stringResource(R.string.accounts_and_backup_title),
+            summary = stringResource(R.string.accounts_and_backup_summary),
+            iconRes = R.drawable.ic_settings_accounts_and_backup_filled,
+            category = "Security & Privacy",
+        ),
+    )
+    builder.addIf(
+        isSupervisionAvailable,
+        HomepageItem(
+            key = "top_level_supervision",
+            title = stringResource(R.string.supervision_settings_title),
+            summary = stringResource(R.string.supervision_settings_summary),
+            iconRes = R.drawable.ic_account_child_invert,
+            category = "Security & Privacy",
         ),
     )
     builder.cardBreak()
 
     builder.add(
         HomepageItem(
+            key = "top_level_accessibility",
+            title = stringResource(R.string.accessibility_settings),
+            summary = stringResource(R.string.accessibility_settings_summary),
+            icon = Icons.Outlined.Accessibility,
+            category = "System & Support",
+        )
+    )
+    builder.add(
+        HomepageItem(
             key = "top_level_system",
             title = stringResource(R.string.header_category_system),
             summary = stringResource(R.string.system_dashboard_summary),
             icon = Icons.Outlined.Settings,
+            category = "System & Support",
         )
     )
     builder.addIf(
@@ -370,6 +412,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.page_tab_title_support),
             summary = stringResource(R.string.support_summary),
             icon = Icons.Outlined.HelpOutline,
+            category = "System & Support",
         ),
     )
     builder.add(
@@ -378,6 +421,7 @@ fun rememberHomepageCatalog(
             title = stringResource(R.string.about_settings),
             summary = "Model, Android version, legal info",
             icon = Icons.Outlined.Info,
+            category = "System & Support",
         )
     )
     builder.cardBreak()

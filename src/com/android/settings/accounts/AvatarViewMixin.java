@@ -153,22 +153,49 @@ public class AvatarViewMixin implements LifecycleObserver {
         return (accounts != null) && (accounts.length > 0);
     }
 
-    /** Loads the Google account photo if the system Google account provider offers one. */
-    public static Bitmap loadGoogleAvatar(Context context) {
+    /** Lightweight Google account preview for the homepage account card. */
+    public static final class GoogleAccountInfo {
+        public final String name;
+        public final Bitmap avatar;
+
+        public GoogleAccountInfo(String name, Bitmap avatar) {
+            this.name = name;
+            this.avatar = avatar;
+        }
+    }
+
+    /** Loads the signed-in Google account name and photo when available. */
+    public static GoogleAccountInfo loadGoogleAccount(Context context) {
         try {
-            if (!hasAccount(context)) {
+            final Account[] accounts = FeatureFactory.getFeatureFactory()
+                    .getAccountFeatureProvider().getAccounts(context);
+            if (accounts == null || accounts.length == 0) {
                 return null;
             }
+            String name = accounts[0].name;
+            Bitmap avatar = null;
             final String authority = queryProviderAuthority(context);
-            if (TextUtils.isEmpty(authority)) {
-                return null;
+            if (!TextUtils.isEmpty(authority)) {
+                final Bundle bundle = readAccountData(context, authority);
+                if (bundle != null) {
+                    final String bundleName = bundle.getString(KEY_ACCOUNT_NAME);
+                    if (!TextUtils.isEmpty(bundleName)) {
+                        name = bundleName;
+                    }
+                    avatar = bundle.getParcelable(KEY_AVATAR_BITMAP, Bitmap.class);
+                }
             }
-            final Bundle bundle = readAccountData(context, authority);
-            return bundle == null ? null : bundle.getParcelable(KEY_AVATAR_BITMAP, Bitmap.class);
+            return new GoogleAccountInfo(name, avatar);
         } catch (RuntimeException e) {
-            Log.w(TAG, "Could not load Google account avatar", e);
+            Log.w(TAG, "Could not load Google account info", e);
             return null;
         }
+    }
+
+    /** Loads the Google account photo if the system Google account provider offers one. */
+    public static Bitmap loadGoogleAvatar(Context context) {
+        final GoogleAccountInfo info = loadGoogleAccount(context);
+        return info == null ? null : info.avatar;
     }
 
     private static Bundle readAccountData(Context context, String authority) {

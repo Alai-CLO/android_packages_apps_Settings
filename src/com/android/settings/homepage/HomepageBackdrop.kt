@@ -24,8 +24,14 @@ import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.Log
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +44,9 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -80,9 +89,74 @@ internal fun BoxScope.CardBackdrop(backdrop: ImageBitmap) {
     )
 }
 
+internal enum class HomepageTone {
+    PRIMARY,
+    SECONDARY,
+    TERTIARY,
+    NEUTRAL,
+}
+
+@Composable
+internal fun homepageIsLight(): Boolean = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+
+@Composable
+internal fun homepageCanvasColor(): Color =
+    if (homepageIsLight()) Color(0xFFF6F6F8) else Color(0xFF08090C)
+
+@Composable
+internal fun homepageCardColor(): Color =
+    if (homepageIsLight()) Color(0xFFFFFFFF) else Color(0xFF111318)
+
+@Composable
+internal fun homepageElevatedCardColor(): Color =
+    if (homepageIsLight()) Color(0xFFF1F2F6) else Color(0xFF161920)
+
+@Composable
+internal fun homepageChipSurfaceColor(): Color =
+    if (homepageIsLight()) Color(0xFFF2F3F6) else Color(0xFF191C23)
+
+@Composable
+internal fun homepageDockColor(): Color =
+    if (homepageIsLight()) Color(0xFFFFFFFF) else Color(0xFF14161D)
+
+@Composable
+internal fun homepageCardBorder(): BorderStroke =
+    BorderStroke(
+        1.dp,
+        if (homepageIsLight()) Color(0x170F1219) else Color(0x14FFFFFF),
+    )
+
+@Composable
+internal fun homepageTonalPair(tone: HomepageTone): Pair<Color, Color> {
+    val light = homepageIsLight()
+    val bg = if (light) Color(0xFFF2F3F6) else Color(0xFF191C23)
+    val fg = if (light) Color(0xFF1B2029) else Color(0xFFE6E9F2)
+    return bg to fg
+}
+
+@Composable
+internal fun Modifier.pressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float = 0.965f,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "homepage_press_scale",
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
 @Composable
 internal fun cardSurfaceColor(backdrop: ImageBitmap?): Color =
-    if (backdrop == null) MaterialTheme.colorScheme.surfaceBright else Color.Transparent
+    if (backdrop == null) homepageCardColor() else Color.Transparent
 
 private fun loadBackdrop(context: Context): ImageBitmap? = try {
     val manager = WallpaperManager.getInstance(context)

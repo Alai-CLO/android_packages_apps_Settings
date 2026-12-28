@@ -71,7 +71,7 @@ enum class ChevronStyle {
     HIDDEN,
 }
 
-enum class CornerStyle(val radius: Dp) { SOFT(16.dp), ROUNDED(24.dp), PILL(32.dp) }
+enum class CornerStyle(val radius: Dp) { SOFT(10.dp), ROUNDED(14.dp), PILL(20.dp) }
 
 enum class DividerStyle {
     NONE,
@@ -90,7 +90,7 @@ data class HeaderConfig(
     val showAvatar: Boolean = true,
     val showGreeting: Boolean = false,
     val size: HeaderSize = HeaderSize.LARGE,
-    val avatarShape: IconShape = IconShape.COOKIE_4,
+    val avatarShape: IconShape = IconShape.COOKIE_6,
 )
 
 data class HomepageLayout(
@@ -103,7 +103,7 @@ data class HomepageLayout(
     val wallpaperCards: Set<String> = emptySet(),
     val iconColor: Int? = null,
     val iconColors: Map<String, Int> = emptyMap(),
-    val iconShape: IconShape = IconShape.CIRCLE,
+    val iconShape: IconShape = IconShape.COOKIE_6,
     val iconShapes: Map<String, IconShape> = emptyMap(),
     val iconPosition: IconPosition = IconPosition.START,
     val iconPositions: Map<String, IconPosition> = emptyMap(),
@@ -115,7 +115,7 @@ data class HomepageLayout(
     val iconStyle: IconStyle = IconStyle.ACCENT,
     val chevronStyle: ChevronStyle = ChevronStyle.PLAIN,
     val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
-    val dividerStyle: DividerStyle = DividerStyle.INSET,
+    val dividerStyle: DividerStyle = DividerStyle.SPLIT,
     val useGoogleAvatar: Boolean = false,
 ) {
 
@@ -198,7 +198,7 @@ data class HomepageLayout(
         copy(iconShapes = iconShapes + (key to shape))
 
     fun resetIconShape(): HomepageLayout =
-        if (iconShape != IconShape.CIRCLE) copy(iconShape = IconShape.CIRCLE) else this
+        if (iconShape != IconShape.COOKIE_6) copy(iconShape = IconShape.COOKIE_6) else this
 
     fun resetIconShape(key: String): HomepageLayout =
         if (key in iconShapes) copy(iconShapes = iconShapes - key) else this

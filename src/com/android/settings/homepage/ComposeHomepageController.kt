@@ -38,9 +38,11 @@ import com.android.internal.util.UserIcons
 import com.android.settings.R
 import com.android.settings.SettingsActivity
 import com.android.settings.core.SubSettingLauncher
+import com.android.settings.backup.TopLevelAccountsAndBackupEntryPreferenceController
 import com.android.settings.communal.CommunalPreferenceController
 import com.android.settings.overlay.FeatureFactory
 import com.android.settings.safetycenter.SafetyCenterManagerWrapper
+import com.android.settings.supervision.TopLevelSupervisionPreferenceController
 import android.app.settings.SettingsEnums
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -157,7 +159,13 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity) 
             isEmergencyAvailable = activity.resources.getBoolean(R.bool.config_show_emergency_settings),
             isSupportAvailable = FeatureFactory.featureFactory.supportFeatureProvider != null,
             isWellbeingAvailable = isActivityResolvable(WELLBEING_PKG, WELLBEING_ACTIVITY),
-            isGoogleAvailable = isActivityResolvable(GOOGLE_PKG, GOOGLE_ACTIVITY)
+            isGoogleAvailable = isActivityResolvable(GOOGLE_PKG, GOOGLE_ACTIVITY),
+            isAccountsAndBackupAvailable = TopLevelAccountsAndBackupEntryPreferenceController(
+                activity, "top_level_accounts_and_backup"
+            ).isAvailable,
+            isSupervisionAvailable = TopLevelSupervisionPreferenceController(
+                activity, "top_level_supervision"
+            ).isAvailable,
         )
 
         return fragment
@@ -188,6 +196,17 @@ class ComposeHomepageController(private val activity: SettingsHomepageActivity) 
     }
 
     private fun handleAlaiPlusClick(entry: AlaiPlusEntry) {
+        val action = entry.intentAction
+        if (action != null) {
+            try {
+                val intent = Intent(action)
+                entry.targetPackage?.let { intent.setPackage(it) }
+                activity.startActivity(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to launch action $action", e)
+            }
+            return
+        }
         val pkg = entry.targetPackage
         val cls = entry.targetClass
         if (pkg != null && cls != null) {

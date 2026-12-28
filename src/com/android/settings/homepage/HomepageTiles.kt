@@ -20,11 +20,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PorterDuff
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -75,13 +73,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal val GRID_TILE_SPACING = 12.dp
-internal val SEARCH_BAR_HEIGHT = 56.dp
-internal val SEARCH_BAR_RADIUS = 28.dp
-internal val SEARCH_BAR_HORIZONTAL_PADDING = 20.dp
-internal val SEARCH_BAR_BOTTOM_PADDING = 20.dp
+internal val GRID_TILE_SPACING = 10.dp
+internal val SEARCH_BAR_HEIGHT = 50.dp
+internal val SEARCH_BAR_RADIUS = 12.dp
+internal val SEARCH_BAR_HORIZONTAL_PADDING = 16.dp
+internal val SEARCH_BAR_BOTTOM_PADDING = 16.dp
 
-private val SMALL_TILE_HEIGHT = 78.dp
+private val SMALL_TILE_HEIGHT = 98.dp
 private val MEDIUM_TILE_HEIGHT = 132.dp
 private val LARGE_TILE_HEIGHT = 156.dp
 
@@ -91,13 +89,13 @@ private val CHEVRON_CONTAINER_PADDING = 4.dp
 
 private val ROW_GAP_THICKNESS = 2.dp
 private val SPLIT_CARD_GAP = 3.dp
+private val SPLIT_INNER_RADIUS = 6.dp
 
 internal val SEARCH_HINTS = listOf(
-    "Are you searching something?",
-    "Click here to search",
-    "Lost? Tap to search",
-    "What are we looking for today?",
-    "Psst… search lives down here",
+    "Search settings",
+    "Search Wi-Fi, display, battery",
+    "Search AlaiPlus",
+    "Search apps & notifications",
 )
 
 data class TileStyle(
@@ -129,17 +127,16 @@ internal fun TileSize.fixedHeight(): Dp? = when (this) {
     TileSize.ROW -> null
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun IconShape.containerShape(): Shape = when (this) {
     IconShape.CIRCLE -> CircleShape
-    IconShape.ARROW -> MaterialShapes.Arrow.toShape()
-    IconShape.PILL -> MaterialShapes.Pill.toShape()
-    IconShape.TRIANGLE -> MaterialShapes.Triangle.toShape()
-    IconShape.GEM -> MaterialShapes.Gem.toShape()
-    IconShape.COOKIE_4 -> MaterialShapes.Cookie4Sided.toShape()
-    IconShape.COOKIE_6 -> MaterialShapes.Cookie6Sided.toShape()
-    IconShape.CLOVER_4 -> MaterialShapes.Clover4Leaf.toShape()
+    IconShape.ARROW -> RoundedCornerShape(9.dp)
+    IconShape.PILL -> RoundedCornerShape(12.dp)
+    IconShape.TRIANGLE -> RoundedCornerShape(9.dp)
+    IconShape.GEM -> RoundedCornerShape(9.dp)
+    IconShape.COOKIE_4 -> RoundedCornerShape(9.dp)
+    IconShape.COOKIE_6 -> RoundedCornerShape(9.dp)
+    IconShape.CLOVER_4 -> RoundedCornerShape(9.dp)
 }
 
 @Composable
@@ -172,16 +169,19 @@ internal fun HomepageIcon(
     @DrawableRes iconRes: Int? = null,
     style: IconStyle = IconStyle.ACCENT,
     tinted: Boolean = true,
-    containerSize: Dp = 40.dp,
-    glyphSize: Dp = 22.dp,
+    containerSize: Dp = 42.dp,
+    glyphSize: Dp = 21.dp,
     color: Color? = null,
     shape: Shape = CircleShape,
     iconBitmap: Bitmap? = null,
+    tone: HomepageTone = HomepageTone.PRIMARY,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val (toneBg, toneFg) = homepageTonalPair(tone)
     val accent = color ?: scheme.primary
     val background = when {
         !tinted && style == IconStyle.FILLED -> color ?: scheme.surfaceContainerHighest
+        style == IconStyle.ACCENT && color == null -> toneBg
         style == IconStyle.ACCENT -> accent.copy(alpha = ICON_BACKGROUND_ALPHA)
         style == IconStyle.FILLED -> accent
         else -> Color.Transparent
@@ -190,6 +190,7 @@ internal fun HomepageIcon(
         !tinted -> Color.Unspecified
         style == IconStyle.FILLED -> if (color == null) scheme.onPrimary else color.onColor()
         style == IconStyle.PLAIN -> accent
+        color == null -> toneFg
         else -> scheme.onSurface
     }
     Box(
@@ -248,17 +249,32 @@ internal fun HomepageTile(
     onCheckedChange: (Boolean) -> Unit = {},
     searchHint: String = "",
     backdrop: ImageBitmap? = null,
+    shape: Shape = RoundedCornerShape(style.corner),
+    tone: HomepageTone = HomepageTone.PRIMARY,
 ) {
     val height = size.fixedHeight()
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (height != null) Modifier.height(height) else Modifier)
-            .clip(RoundedCornerShape(style.corner))
-            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(style.corner),
+            .then(if (clickable) Modifier.pressScale(interactionSource, 0.975f) else Modifier)
+            .clip(shape)
+            .then(
+                if (clickable) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = shape,
         color = cardSurfaceColor(backdrop),
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = if (backdrop == null) homepageCardBorder() else null,
     ) {
         Box {
             if (backdrop != null) CardBackdrop(backdrop)
@@ -270,6 +286,7 @@ internal fun HomepageTile(
                 onCheckedChange = onCheckedChange,
                 interactive = clickable,
                 searchHint = searchHint,
+                tone = tone,
             )
         }
     }
@@ -285,6 +302,7 @@ internal fun TileBody(
     onCheckedChange: (Boolean) -> Unit,
     interactive: Boolean,
     searchHint: String,
+    tone: HomepageTone = HomepageTone.PRIMARY,
 ) {
     if (item.kind == ItemKind.SEARCH_BAR) {
         SearchBarBody(size = size, hint = searchHint)
@@ -308,6 +326,7 @@ internal fun TileBody(
             glyphSize = glyphSize,
             color = iconColor,
             shape = iconShape,
+            tone = tone,
         )
     }
 
@@ -317,12 +336,12 @@ internal fun TileBody(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!iconAtEnd) {
-                    iconSlot(40.dp, 22.dp)
-                    Spacer(Modifier.width(16.dp))
+                    iconSlot(42.dp, 21.dp)
+                    Spacer(Modifier.width(15.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     TileTitle(item.title)
@@ -352,26 +371,32 @@ internal fun TileBody(
             }
         }
 
-        TileSize.SMALL -> Row(
+        TileSize.SMALL -> Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 12.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (!iconAtEnd) {
-                iconSlot(40.dp, 22.dp)
-                Spacer(Modifier.width(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                iconSlot(38.dp, 19.dp)
+                if (isToggle) {
+                    HomepageSwitch(checked, onCheckedChange, interactive, compact = true)
+                } else if (chevron != ChevronStyle.HIDDEN) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column {
                 TileTitle(item.title)
                 if (summary != null) TileSummary(summary, small = true)
-            }
-            if (iconAtEnd) {
-                Spacer(Modifier.width(10.dp))
-                iconSlot(40.dp, 22.dp)
-            }
-            if (isToggle) {
-                HomepageSwitch(checked, onCheckedChange, interactive, compact = true)
             }
         }
 
@@ -426,13 +451,31 @@ internal fun HomepageCard(
     searchHint: String,
     modifier: Modifier = Modifier,
     backdrop: ImageBitmap? = null,
+    tone: HomepageTone = HomepageTone.PRIMARY,
 ) {
     if (style.dividerStyle == DividerStyle.SPLIT) {
+        val outer = style.corner
         Column(
             modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(SPLIT_CARD_GAP),
         ) {
-            entries.forEach { item ->
+            entries.forEachIndexed { index, item ->
+                val itemShape = when {
+                    entries.size == 1 -> RoundedCornerShape(outer)
+                    index == 0 -> RoundedCornerShape(
+                        topStart = outer,
+                        topEnd = outer,
+                        bottomStart = SPLIT_INNER_RADIUS,
+                        bottomEnd = SPLIT_INNER_RADIUS,
+                    )
+                    index == entries.lastIndex -> RoundedCornerShape(
+                        topStart = SPLIT_INNER_RADIUS,
+                        topEnd = SPLIT_INNER_RADIUS,
+                        bottomStart = outer,
+                        bottomEnd = outer,
+                    )
+                    else -> RoundedCornerShape(SPLIT_INNER_RADIUS)
+                }
                 HomepageTile(
                     item = item,
                     size = TileSize.ROW,
@@ -442,6 +485,8 @@ internal fun HomepageCard(
                     onCheckedChange = { onToggle(item, it) },
                     searchHint = searchHint,
                     backdrop = backdrop,
+                    shape = itemShape,
+                    tone = tone,
                 )
             }
         }
@@ -452,6 +497,7 @@ internal fun HomepageCard(
         shape = RoundedCornerShape(style.corner),
         color = cardSurfaceColor(backdrop),
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = if (backdrop == null) homepageCardBorder() else null,
     ) {
         Box {
             if (backdrop != null) CardBackdrop(backdrop)
@@ -466,6 +512,7 @@ internal fun HomepageCard(
                             onCheckedChange = { onToggle(item, it) },
                             interactive = true,
                             searchHint = searchHint,
+                            tone = tone,
                         )
                     }
                     if (index < entries.lastIndex) {
@@ -488,7 +535,7 @@ internal fun HomepageDivider(
 
         DividerStyle.GAP -> HorizontalDivider(
             thickness = ROW_GAP_THICKNESS,
-            color = scheme.surfaceContainer,
+            color = homepageCanvasColor(),
         )
 
         DividerStyle.INSET -> HorizontalDivider(
@@ -581,36 +628,37 @@ internal fun HomepageSwitch(
     interactive: Boolean = true,
     compact: Boolean = false,
 ) {
+    val light = homepageIsLight()
+    val checkedTrack = if (light) Color(0xFF0F1116) else Color(0xFFF3F4F7)
+    val checkedThumb = if (light) Color(0xFFFFFFFF) else Color(0xFF08090C)
+    val uncheckedTrack = if (light) Color(0xFFE7E9EF) else Color(0xFF20232C)
+    val uncheckedThumb = if (light) Color(0xFF596170) else Color(0xFFA0A8BA)
+    val uncheckedBorder = if (light) Color(0xFFAEB5C2) else Color(0xFF3D4352)
     Switch(
         checked = checked,
         onCheckedChange = if (interactive) onCheckedChange else null,
         modifier = if (compact) Modifier.scale(0.75f) else Modifier,
-        thumbContent = {
-            Crossfade(targetState = checked, label = "homepage_switch_icon") { isChecked ->
-                Icon(
-                    imageVector = if (isChecked) Icons.Filled.Check else Icons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        },
         colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.primary,
-            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-            checkedIconColor = MaterialTheme.colorScheme.onPrimary,
-            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-            uncheckedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedThumbColor = checkedThumb,
+            checkedTrackColor = checkedTrack,
+            checkedBorderColor = checkedTrack,
+            uncheckedThumbColor = uncheckedThumb,
+            uncheckedTrackColor = uncheckedTrack,
+            uncheckedBorderColor = uncheckedBorder,
         ),
     )
 }
 
 @Composable
 private fun SearchBarBody(size: TileSize, hint: String) {
+    val light = homepageIsLight()
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = if (size.width == TileWidth.FULL) 20.dp else 14.dp),
+            .padding(
+                start = if (size.width == TileWidth.FULL) 12.dp else 14.dp,
+                end = if (size.width == TileWidth.FULL) 16.dp else 14.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (size.width == TileWidth.FULL) {
             Arrangement.Start
@@ -618,18 +666,26 @@ private fun SearchBarBody(size: TileSize, hint: String) {
             Arrangement.Center
         },
     ) {
-        Icon(
-            imageVector = Icons.Outlined.Search,
-            contentDescription = if (size.width == TileWidth.FULL) null else "Search",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (light) Color(0xFFF2F3F6) else Color(0xFF191C23)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = if (size.width == TileWidth.FULL) null else "Search",
+                tint = if (light) Color(0xFF1B2029) else Color(0xFFE6E9F2),
+                modifier = Modifier.size(17.dp),
+            )
+        }
         if (size.width == TileWidth.FULL) {
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = hint,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -646,31 +702,26 @@ internal fun PinnedSearchBar(
     glass: HomepageGlassBackdrop? = null,
 ) {
     val shape = RoundedCornerShape(SEARCH_BAR_RADIUS)
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .height(SEARCH_BAR_HEIGHT)
-            .then(
-                if (glass != null) {
-                    Modifier.homepageGlass(
-                        backdrop = glass,
-                        shape = shape,
-                        tint = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.6f),
-                        highlight = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.5f),
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            .pressScale(interactionSource, 0.975f)
             .clip(shape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
         shape = shape,
-        color = if (glass != null) Color.Transparent else MaterialTheme.colorScheme.surfaceBright,
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        ),
-        shadowElevation = if (elevated) 12.dp else 0.dp,
-        tonalElevation = if (elevated && glass == null) 6.dp else 0.dp,
+        color = homepageDockColor(),
+        border = homepageCardBorder(),
+        shadowElevation = if (elevated) {
+            if (homepageIsLight()) 10.dp else 4.dp
+        } else {
+            0.dp
+        },
+        tonalElevation = 0.dp,
     ) {
         SearchBarBody(size = TileSize.ROW, hint = hint)
     }
@@ -727,8 +778,8 @@ internal fun HomepageHeader(
             .padding(
                 start = 12.dp,
                 end = 12.dp,
-                top = if (compact) 24.dp else 74.dp,
-                bottom = if (compact) 4.dp else 12.dp,
+                top = if (compact) 14.dp else 18.dp,
+                bottom = if (compact) 4.dp else 6.dp,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -765,7 +816,7 @@ internal fun HomepageHeader(
                 modifier = Modifier
                     .size(avatarSize)
                     .clip(config.avatarShape.containerShape())
-                    .background(MaterialTheme.colorScheme.surfaceBright)
+                    .background(homepageElevatedCardColor())
                     .clickable(onClick = onAvatarClick),
                 contentAlignment = Alignment.Center,
             ) {
