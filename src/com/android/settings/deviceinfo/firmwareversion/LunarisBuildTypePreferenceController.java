@@ -28,7 +28,7 @@ import com.android.settings.core.BasePreferenceController;
 public class LunarisBuildTypePreferenceController extends BasePreferenceController {
 
     private static final String TAG = "LunarisBuildTypePreferenceController";
-    private static final String ROM_PROPERTY = "ro.lunaris.package.type";
+    private static final String ROM_PROPERTY = "ro.alai.package.type";
 
     public LunarisBuildTypePreferenceController(Context context, String key) {
         super(context, key);

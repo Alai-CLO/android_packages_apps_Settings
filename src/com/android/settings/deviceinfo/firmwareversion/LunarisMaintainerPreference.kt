@@ -64,7 +64,7 @@ class LunarisMaintainerPreference :
     }
 
     companion object {
-        const val MAINTAINER_PROPERTY: String = "ro.lunaris.maintainer"
+        const val MAINTAINER_PROPERTY: String = "ro.alai.maintainer"
     }
 }
 // LINT.ThenChange(ParanoidMaintainerPreferenceController.java)

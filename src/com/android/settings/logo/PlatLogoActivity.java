@@ -229,7 +229,7 @@ public class PlatLogoActivity extends Activity {
             mDensity = context.getResources().getDisplayMetrics().density;
             String ver = SystemProperties.get("ro.alai.build.version", "");
             if (ver.isEmpty()) {
-                ver = SystemProperties.get("ro.lunaris.build.version", "");
+                ver = SystemProperties.get("ro.alai.build.version", "");
             }
             mVersion = ver.isEmpty() ? "CLO" : "v" + ver;
 

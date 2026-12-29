@@ -28,7 +28,7 @@ import com.android.settings.core.BasePreferenceController;
 public class ParanoidMaintainerPreferenceController extends BasePreferenceController {
 
     private static final String TAG = "ParanoidMaintainerPreferenceController";
-    private static final String ROM_PROPERTY = "ro.lunaris.maintainer";
+    private static final String ROM_PROPERTY = "ro.alai.maintainer";
 
     public ParanoidMaintainerPreferenceController(Context context, String key) {
         super(context, key);
