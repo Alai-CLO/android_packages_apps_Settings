@@ -68,7 +68,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
-            android:text="@string/lunaris_device_message"
+            android:text="@string/alai_device_message"
             style="@style/TextAppearance.SuperiorInfoSummary" />
 
         <TextView
@@ -84,7 +84,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
-            android:text="@string/lunaris_processor_code_message"
+            android:text="@string/alai_processor_code_message"
             style="@style/TextAppearance.SuperiorInfoSummary" />
 
         <TextView
@@ -100,7 +100,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
-            android:text="@string/lunaris_battery_type_message"
+            android:text="@string/alai_battery_type_message"
             style="@style/TextAppearance.SuperiorInfoSummary" />
 
         <TextView
@@ -116,7 +116,7 @@
             android:id="@+id/screen_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/lunaris_screen_message"
+            android:text="@string/alai_screen_message"
             style="@style/TextAppearance.SuperiorInfoSummary" />
 
     </LinearLayout>
