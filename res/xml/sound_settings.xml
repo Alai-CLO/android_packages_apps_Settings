@@ -21,6 +21,14 @@
     android:key="sound_settings"
     settings:keywords="@string/keywords_sounds">
 
+    <com.android.settingslib.widget.LayoutPreference
+        android:key="command_sound_hero_card"
+        android:order="-200"
+        android:layout="@layout/command_sound_hero_card"
+        android:selectable="false"
+        settings:searchable="false"
+        settings:controller="com.android.settings.notification.SoundModeHeroCardController"/>
+
     <!-- Remote volume group -->
     <PreferenceCategory
         android:key="remote_media_group"

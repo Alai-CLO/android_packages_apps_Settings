@@ -21,6 +21,14 @@
     android:title="@string/display_settings"
     settings:keywords="@string/keywords_display">
 
+    <com.android.settingslib.widget.LayoutPreference
+        android:key="command_display_hero_card"
+        android:order="-250"
+        android:layout="@layout/command_display_hero_card"
+        android:selectable="false"
+        settings:searchable="false"
+        settings:controller="com.android.settings.display.DisplayHeroCardController"/>
+
     <PreferenceCategory
         android:key="category_brightness"
         android:title="@string/category_name_brightness"

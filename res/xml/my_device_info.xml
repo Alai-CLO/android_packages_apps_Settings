@@ -27,6 +27,14 @@
         android:selectable="false"
         settings:isPreferenceVisible="false"/>
 
+    <com.android.settingslib.widget.LayoutPreference
+        android:key="command_about_hero_card"
+        android:order="-100"
+        android:layout="@layout/command_about_hero_card"
+        android:selectable="false"
+        settings:searchable="false"
+        settings:controller="com.android.settings.deviceinfo.AboutDeviceHeroCardController"/>
+
     <PreferenceCategory
         android:key="basic_info_category"
         android:selectable="false"
