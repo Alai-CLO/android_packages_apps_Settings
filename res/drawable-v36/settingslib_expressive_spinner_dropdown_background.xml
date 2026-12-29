@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
+    <item android:id="@android:id/background">
+        <layer-list
+            android:paddingMode="stack"
+            android:paddingStart="@dimen/settingslib_expressive_space_extrasmall4"
+            android:paddingEnd="@dimen/settingslib_expressive_space_extrasmall4"
+            android:paddingTop="@dimen/settingslib_expressive_space_extrasmall4"
+            android:paddingBottom="@dimen/settingslib_expressive_space_extrasmall4">
+            <item>
+                <shape>
+                    <corners android:radius="14dp" />
+                    <solid android:color="@color/settingslib_materialColorSurfaceContainerLow" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/settingslib_materialColorOutlineVariant" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</ripple>
